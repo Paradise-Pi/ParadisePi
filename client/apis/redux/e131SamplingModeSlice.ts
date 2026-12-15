@@ -18,6 +18,9 @@ export const e131SamplingModeSlice = createSlice({
 		storeManually: (state, action: PayloadAction<E131SamplingMode>) => {
 			return (state = action.payload)
 		},
+		resetSampling: () => {
+			return initialState
+		},
 		setFromAPI: (
 			state,
 			action: PayloadAction<{ messageType: string; status?: boolean; duration?: number; message: string }>
@@ -39,5 +42,5 @@ export const e131SamplingModeSlice = createSlice({
 	},
 })
 
-export const { storeManually, setFromAPI } = e131SamplingModeSlice.actions
+export const { storeManually, setFromAPI, resetSampling } = e131SamplingModeSlice.actions
 export default e131SamplingModeSlice.reducer

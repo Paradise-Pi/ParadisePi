@@ -91,4 +91,4 @@ dist/
 # Project
 /serverDevLogs/*
 /serverDevImages/*
-/paradise-development-database.sqlite*
+/paradise-development-database.sqlite*/backups/

@@ -39,7 +39,19 @@ const operatingSystemUsageFactory = (): OperatingSystemUsage => {
  * @remarks This is a wrapper around the node-os-utils library. Accuracy will likely be limited in containerized environments
  */
 export const getOperatingSystemUsage = (): Promise<OperatingSystemUsage> => {
-	return new Promise(resolve => {
+	// Measuring takes a couple of seconds and starts other processes, so share one measurement between everyone asking within a few seconds of each other
+	if (cachedUsage !== null && Date.now() - cachedUsageTime < 4000) return cachedUsage
+	cachedUsageTime = Date.now()
+	cachedUsage = measureOperatingSystemUsage()
+	cachedUsage.catch(() => {
+		cachedUsage = null // Don't hold on to a failure
+	})
+	return cachedUsage
+}
+let cachedUsage: Promise<OperatingSystemUsage> | null = null
+let cachedUsageTime = 0
+const measureOperatingSystemUsage = (): Promise<OperatingSystemUsage> => {
+	return new Promise((resolve, reject) => {
 		const usage = operatingSystemUsageFactory()
 		return osu.cpu
 			.usage()
@@ -81,5 +93,6 @@ export const getOperatingSystemUsage = (): Promise<OperatingSystemUsage> => {
 				usage.memory = info
 				resolve(usage)
 			})
+			.catch(reject)
 	})
 }

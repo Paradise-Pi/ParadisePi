@@ -1,0 +1,74 @@
+name: Build and test
+on:
+    pull_request:
+        paths-ignore:
+            - 'docs/**'
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        name: Build, lint and boot
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24 # Keep in step with Dockerfile.template
+                  cache: npm
+                  cache-dependency-path: |
+                      client/package-lock.json
+                      server/package-lock.json
+            - name: Install client dependencies
+              run: npm ci
+              working-directory: client
+            - name: Type-check and build client
+              run: npm run build
+              working-directory: client
+            - name: Install server dependencies
+              run: npm ci
+              working-directory: server
+            - name: Lint server
+              run: npm run lint
+              working-directory: server
+            - name: Build server
+              run: npm run build
+              working-directory: server
+            - name: Boot server on a new database, then again on the database that created
+              # Checks that all of the migrations run, that the server starts, and that it shuts down cleanly when asked
+              working-directory: server
+              env:
+                  PARADISE_DATABASE_PATH: ${{ runner.temp }}/paradise/database.sqlite
+                  PARADISE_LOG_PATH: ${{ runner.temp }}/paradise/logs
+                  PARADISE_LOG_LEVEL_CONSOLE: info
+                  WEB_SERVER_PORT: 8080
+                  NODE_ENV: production
+              run: |
+                  mkdir -p "$RUNNER_TEMP/paradise"
+                  for attempt in first second; do
+                      echo "::group::Boot ($attempt)"
+                      node dist/server/src/index.js < /dev/null &
+                      pid=$!
+                      ok=false
+                      for i in $(seq 1 30); do
+                          if [ "$(curl -s http://127.0.0.1:8080/monitoring/database)" = "OK" ]; then ok=true; break; fi
+                          sleep 1
+                      done
+                      curl -sf http://127.0.0.1:8080/ | grep -q '<div id="app">' || ok=false
+                      kill -TERM $pid
+                      wait $pid || ok=false
+                      echo "::endgroup::"
+                      if [ "$ok" != "true" ]; then echo "Server did not boot and stop cleanly ($attempt boot)"; exit 1; fi
+                  done
+    docker:
+        name: Build Docker image
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - name: Build image
+              run: docker build -f Dockerfile.template -t paradise .

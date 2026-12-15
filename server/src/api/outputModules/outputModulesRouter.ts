@@ -14,10 +14,14 @@ export const outputModulesRouter = (
 	payload: apiObject
 ): Promise<apiObject> => {
 	logger.silly('e131 router has a request', { path, method, payload })
-	return new Promise(resolve => {
+	return new Promise((resolve, reject) => {
 		if (path[0] === 'e131') {
+			if (!globalThis.e131) return reject(new Error('sACN (E1.31) is not enabled'))
 			if (path[1] === 'startSampling') {
-				return globalThis.e131.sampleE131().then(() => resolve({}))
+				return globalThis.e131
+					.sampleE131()
+					.then(() => resolve({}))
+					.catch(reject)
 			} else if (path[1] === 'output' && method === 'PUT') {
 				globalThis.e131.update(payload.universe, payload.channelData, payload.fadeTime)
 				logger.log('history', `sACN Value manually changed`, {
@@ -28,9 +32,14 @@ export const outputModulesRouter = (
 			}
 		} else if (path[0] === 'osc') {
 			if (path[1] === 'getDatastore') {
-				const datastore = globalThis.osc.getDatastore()
-				resolve(datastore)
+				// The OSC module may be disabled, in which case report it as a disconnected console
+				return resolve(
+					globalThis.osc
+						? globalThis.osc.getDatastore()
+						: { status: false, mixerName: false, metering: false, faderValues: {}, faderMutes: {} }
+				)
 			}
 		}
+		reject(new Error('Path not found'))
 	})
 }

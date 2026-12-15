@@ -4,11 +4,17 @@ volumes:
 services:
   browser:
     restart: always
-    image: bh.cr/balenalabs/browser-aarch64
+    # Pinned to a known version, so a change to the browser block can't arrive unannounced alongside a Paradise update
+    image: bh.cr/balenalabs/browser-aarch64/2.12.3
     network_mode: host
     privileged: true
     depends_on:
       - paradise
+    # The browser writes its profile, cache and shared memory to /tmp constantly - keep that in memory rather than wearing out the SD card
+    tmpfs:
+      - /tmp
+    # If the device runs out of memory, the browser should be the first thing to go (it restarts itself) rather than Paradise
+    oom_score_adj: 500
     environment:
       - KIOSK=1
       - LAUNCH_URL=http://127.0.0.1:80/#/controlPanel/help
@@ -19,6 +25,18 @@ services:
     privileged: true
     restart: always
     network_mode: host
+    oom_score_adj: -500
+    # Restart Paradise if it stops responding, rather than leaving it hung until someone notices
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://127.0.0.1/monitoring/database',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1)).setTimeout(8000,()=>process.exit(1))"
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
     environment:
       - PARADISE_DATABASE_PATH=/data/database/paradise-database.sqlite
       - PARADISE_IMAGE_PATH=/data/images

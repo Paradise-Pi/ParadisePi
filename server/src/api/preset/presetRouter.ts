@@ -4,12 +4,24 @@ import { Preset } from '../../database/model/Preset'
 import { ConfigRepository } from '../../database/repository/config'
 import { PresetRepository } from '../../database/repository/preset'
 import { VariableRepository } from '../../database/repository/variable'
-import logger from '../../logger'
+import logger, { errorToLog } from '../../logger'
+import { syncUpdateLock } from '../../updateLock'
 import { createDatabaseObject, sendDatabaseObject } from '../database'
 import { parseJSON } from '../parseUserJson'
 import { httpMethods } from '../router'
 import { tcpRequest } from './tcpRequest'
 import { VariableLogic, variablesLogicParser } from './variablesLogicParser'
+const MAX_MACRO_DEPTH = 5 // How many macros can be nested inside each other before we assume they're in a loop
+/**
+ * Limits applied to every HTTP request made by a preset, so a misconfigured URL (e.g. one that streams forever) can't hang or exhaust memory
+ */
+const httpRequestLimits = () => ({
+	timeout: 60000, // 60 seconds without any activity
+	signal: AbortSignal.timeout(60000), // 60 seconds total, even if data is still trickling in
+	maxContentLength: 5 * 1024 * 1024, // 5MB response limit
+	maxRedirects: 5,
+	transformResponse: (x: unknown) => x, // Prevent axios from trying to parse the response into an object
+})
 /**
  * This is a REST router for the preset API.
  * @param path - The path requested by the original route requestor
@@ -18,7 +30,12 @@ import { VariableLogic, variablesLogicParser } from './variablesLogicParser'
  * @returns the retrieved response from the given route
  * @throws an error if the requested route is not found
  */
-export const presetRouter = (path: Array<string>, method: httpMethods, payload: apiObject): Promise<apiObject> => {
+export const presetRouter = (
+	path: Array<string>,
+	method: httpMethods,
+	payload: apiObject,
+	macroDepth = 0
+): Promise<apiObject> => {
 	logger.silly('Preset router has a request', { path, method, payload })
 	return new Promise((resolve, reject) => {
 		if (method === 'GET' && (path[0] === 'recall' || path[0] === 'recall-user')) {
@@ -56,33 +73,27 @@ export const presetRouter = (path: Array<string>, method: httpMethods, payload: 
 								deviceHost = value.device.endpoint
 						}
 						// Make the HTTP request - DON'T FORGET THIS IS ALSO DUPLICATED BELOW
-						axios({
+						return axios({
 							method: value.data.method ?? 'GET',
 							url: `${deviceHost}${value.data.url ?? ''}`,
 							data: value.data.data ? parseJSON(value.data.data) : null,
 							headers: value.data.headers ? parseJSON(value.data.headers) : null,
-							timeout: 60000, // 60 seconds
-							transformResponse: x => x, // Prevent axios from trying to parse the response into an object
+							...httpRequestLimits(),
 						})
-							.catch(err => {
-								logger.warn('Preset HTTP request failed', { err })
-								return variablesLogicParser(value.variableLogic as VariableLogic, null, true).then(() =>
-									Promise.resolve()
-								)
-							})
-							.then(response => {
-								logger.debug('Preset HTTP request succeeded', response ? response.data : null)
-								if (response)
+							.then(
+								response => {
+									logger.debug('Preset HTTP request succeeded', { response: response.data })
 									return variablesLogicParser(
 										value.variableLogic as VariableLogic,
 										response.data,
 										false
-									).then(() => Promise.resolve())
-								else
-									return variablesLogicParser(value.variableLogic as VariableLogic, null, true).then(
-										() => Promise.resolve()
 									)
-							})
+								},
+								err => {
+									logger.warn('Preset HTTP request failed', errorToLog(err))
+									return variablesLogicParser(value.variableLogic as VariableLogic, null, true)
+								}
+							)
 							.then(() => resolve({}))
 					} else if (value.type === 'macro' && value.data !== null) {
 						let linkStep: string = null
@@ -94,7 +105,19 @@ export const presetRouter = (path: Array<string>, method: httpMethods, payload: 
 									parseInt(step.value) !== value.id &&
 									step.value !== null
 								) {
-									return presetRouter(['recall', step.value], 'GET', {}) // Trigger the preset in the macro
+									if (macroDepth >= MAX_MACRO_DEPTH) {
+										// Macros that (directly or indirectly) recall each other would otherwise loop forever
+										logger.warn(
+											'Macro nesting too deep - is there a loop of macros? Step skipped',
+											{
+												presetId: value.id,
+												presetName: value.name,
+												step: step.value,
+											}
+										)
+										return Promise.resolve()
+									}
+									return presetRouter(['recall', step.value], 'GET', {}, macroDepth + 1) // Trigger the preset in the macro
 								} else if (step.type === 'link' && step.value !== null) {
 									linkStep = step.value
 									return Promise.resolve()
@@ -119,6 +142,7 @@ export const presetRouter = (path: Array<string>, method: httpMethods, payload: 
 							})
 						)
 							.then(() => ConfigRepository.save(configUpdate))
+							.then(() => (configUpdate.length > 0 ? syncUpdateLock() : Promise.resolve()))
 							.then(() => {
 								logger.debug('Macro preset completed')
 								return createDatabaseObject('change of config from macro, or change of variables')
@@ -135,31 +159,31 @@ export const presetRouter = (path: Array<string>, method: httpMethods, payload: 
 						value.device.ip !== null &&
 						value.device.ip !== ''
 					) {
-						tcpRequest(value.device.ip, value.device.port, value.data.message, value.data.timeout ?? 60)
-							.catch(err => {
-								logger.warn('Preset TCP request failed', err)
-								return variablesLogicParser(value.variableLogic as VariableLogic, null, true).then(() =>
-									Promise.resolve()
-								)
-							})
-							.then(response => {
-								logger.debug('Preset TCP request succeeded', response ? response.data : null)
-								if (response)
+						return tcpRequest(
+							value.device.ip,
+							value.device.port,
+							value.data.message,
+							value.data.timeout ?? 60
+						)
+							.then(
+								response => {
+									logger.debug('Preset TCP request succeeded', { response: response.data })
 									return variablesLogicParser(
 										value.variableLogic as VariableLogic,
 										response.data,
 										false
-									).then(() => Promise.resolve())
-								else
-									return variablesLogicParser(value.variableLogic as VariableLogic, null, true).then(
-										() => Promise.resolve()
 									)
-							})
+								},
+								err => {
+									logger.warn('Preset TCP request failed', errorToLog(err))
+									return variablesLogicParser(value.variableLogic as VariableLogic, null, true)
+								}
+							)
 							.then(() => resolve({}))
 					} else resolve({})
 				})
 				.catch(err => {
-					logger.warn('Preset recall failed - preset not found', err)
+					logger.warn('Preset recall failed', { presetId: path[1], ...errorToLog(err) })
 					resolve({})
 				})
 		}
@@ -167,36 +191,36 @@ export const presetRouter = (path: Array<string>, method: httpMethods, payload: 
 			if (path[1] === 'http' && payload.data !== null && payload.data.url !== null) {
 				// Make the test HTTP request - DONT FORGET DUPLICATED ABOVE
 				logger.debug('Testing HTTP request', { payload })
-				axios({
+				return axios({
 					method: payload.data.method ?? 'GET',
 					url: `${payload.deviceHost}${payload.data.url ?? ''}`,
 					data: payload.data.data ? parseJSON(payload.data.data) : null,
 					headers: payload.data.headers ? parseJSON(payload.data.headers) : null,
-					timeout: 60000, // 60 seconds
-					transformResponse: x => x, // Prevent axios from trying to parse the response into an object
-				})
-					.catch(err => {
-						logger.warn('Preset HTTP request failed', { err })
+					...httpRequestLimits(),
+				}).then(
+					response => {
+						logger.debug('Preset HTTP request succeeded', { response: response.data })
+						resolve({ response: response.data })
+					},
+					err => {
+						logger.warn('Preset HTTP request failed', errorToLog(err))
 						resolve({ error: err.message })
-					})
-					.then(response => {
-						logger.debug('Preset HTTP request succeeded', response ? response.data : null)
-						resolve({ response: response ? response.data : null })
-					})
+					}
+				)
 			} else if (path[1] === 'tcp' && payload.ip !== null && payload.deviceHost !== null) {
 				// Make the TCP request
-				if (payload.message === null) resolve({ error: 'Blank' })
+				if (typeof payload.message !== 'string' || payload.message === '') return resolve({ error: 'Blank' })
 				logger.debug('Testing TCP request', { payload })
-				tcpRequest(payload.ip, payload.port, payload.message, payload.timeout ?? 60)
-					.catch(err => {
-						logger.warn('Preset TCP request failed', err)
+				return tcpRequest(payload.ip, payload.port, payload.message, payload.timeout ?? 60).then(
+					response => {
+						logger.debug('Preset TCP request succeeded', { response: response.data })
+						resolve({ data: response.data, speed: response.speed })
+					},
+					err => {
+						logger.warn('Preset TCP request failed', errorToLog(err))
 						resolve({ error: err })
-					})
-					.then(response => {
-						logger.debug('Preset TCP request succeeded', response ? response.data : null)
-						if (response) resolve({ data: response.data, speed: response.speed })
-						else resolve({ data: null, speed: null })
-					})
+					}
+				)
 			} else reject(new Error('Path not found'))
 		} else if (method === 'PUT') {
 			return PresetRepository.setAllFromApp(payload as Array<DatabasePreset>)
@@ -207,6 +231,7 @@ export const presetRouter = (path: Array<string>, method: httpMethods, payload: 
 					sendDatabaseObject(response)
 					resolve({})
 				})
+				.catch(reject)
 		} else reject(new Error('Path not found'))
 	})
 }

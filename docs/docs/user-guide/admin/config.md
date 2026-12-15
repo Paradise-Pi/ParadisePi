@@ -13,21 +13,47 @@ Paradise is modular by design, allowing you to use any combination of the availa
 
 ### Database
 
-Paradise uses a database to store configuration, presets, faders & folders. This can be backed up by downloading a database backup - it is suggested you do this step when updating, in case configuration is lost.
+Paradise uses a database to store configuration, presets, faders & folders. This can be backed up by downloading a database backup. Download one whenever you've made changes you wouldn't want to set up again, and keep it somewhere other than the device.
 
 You can also recall a backup from here, by uploading the file to the device.
 
-:::danger
-Paradise will _not_ check the database is valid before applying it, so uploading an invalid file will mean you lose all data from Paradise. Be sure to take a backup before recalling a backup.
+:::caution
+Uploading a backup replaces everything currently set up. Paradise checks the file is a database before using it, and keeps a copy of the database being replaced on the device, but it is still worth downloading a backup first.
 :::
+
+#### Automatic backups
+
+Each time Paradise starts it checks the database, and keeps a copy of it if it has changed since the last copy was taken. The five most recent copies are kept on the device, in a `backups` folder next to the database. As this happens before a new version of Paradise makes any changes to the database, there is always a copy from before an update.
+
+If the database is damaged or can't be opened when Paradise starts - which is what eventually happens to SD cards that have been in use for years - the most recent copy is put back automatically, and a warning is written to the logs.
+
+These copies are on the same SD card as the database, so they won't help if the SD card fails completely.
+
+#### Replacing a failed SD card
+
+1. Install Paradise on a new SD card, following the [installation instructions](../balena-install)
+1. Open the Administration Menu, and upload your most recent downloaded database backup
+1. Upload the screensaver logo again if you use one, as this is not part of the database backup
 
 ### Locking the system
 
 Paradise contains a locking function, which disables any control panels stopping presets from being recalled. This is useful if you want to lock paradise during a performance in a theatre space where a different lighting console is being used for example.
 
+### Hold off software updates whilst the control panel is locked
+
+When Paradise is installed using Balena, software updates are applied as soon as they have downloaded. Applying an update restarts Paradise, which interrupts lighting and sound control for a short time.
+
+With this setting on (which it is by default) updates wait until the control panel is unlocked. If your control panel is locked most of the time you may want to turn this off, or unlock it from time to time, so that updates are still applied. Rebooting the device from the Administration Menu still works whilst updates are being held off.
+
+### Timezone
+
+The timezone is used to decide when [scheduled presets](./scheduled-presets) run, and for the times shown in logs. If it is left empty the timezone of the system is used, which for a Balena install is UTC unless you have set a `TZ` device variable. Choosing your local timezone means scheduled presets follow daylight saving time changes.
+
 ### Password
 
 In order to prevent access to the Control Panel from unauthorised users, you can set a password. This is done in the [Administration Menu](../admin/config)
+
+The screen connected to the device itself is never asked for the password, so that it does not get stuck at a password prompt each time the device restarts.
 
 There is no authentication on screensaver and database uploads, or database and log downloads. Anyone on the same network can access these features without a password.
 

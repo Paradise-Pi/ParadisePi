@@ -34,6 +34,7 @@ export const monitoringRouter = (path: string, method: httpMethods): Promise<mon
 						})
 					else return resolve({ statusCode: 500, body: 'ERROR', contentType: 'text/plain' })
 				})
+				.catch(reject)
 		} else if (path.startsWith('/monitoring/osc')) {
 			if (!globalThis.osc) return resolve({ statusCode: 404, body: 'NOT ENABLED', contentType: 'text/plain' })
 			const datastore = globalThis.osc.getDatastore()
@@ -45,7 +46,12 @@ export const monitoringRouter = (path: string, method: httpMethods): Promise<mon
 				})
 			else return resolve({ statusCode: 500, body: 'OFFLINE', contentType: 'text/plain' })
 		} else if (path.startsWith('/monitoring/variable')) {
-			const variableName = path.split('/').pop()
+			let variableName = path.split('/').pop()
+			try {
+				variableName = decodeURIComponent(variableName) // Allow names with spaces etc.
+			} catch {
+				// Not valid encoding, so use it as it is
+			}
 			if (typeof variableName !== 'string')
 				return resolve({ statusCode: 400, body: 'BAD REQUEST', contentType: 'text/plain' })
 			// Get variable from the database
@@ -66,6 +72,7 @@ export const monitoringRouter = (path: string, method: httpMethods): Promise<mon
 						})
 					}
 				})
+				.catch(reject)
 		}
 		return resolve({ statusCode: 200, body: 'Monitoring endpoint', contentType: 'text/html' })
 	})

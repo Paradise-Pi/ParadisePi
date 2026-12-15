@@ -33,8 +33,10 @@ Currently, the recommended installation method is via Balena where an [app](http
 | `PARADISE_LOG_LEVEL_FILE`    | Log level for the log file          | `warn`                          |
 | `PARADISE_LOG_LEVEL_CONSOLE` | Log level for the balena console    | `warn`                          |
 | `PARADISE_DATABASE_PATH`     | Path of where to store the database | _Directory of paradise install_ |
-| `PARADISE_IMAGE_PATH`        | Path of where to store the database | _Directory of paradise install_ |
-| `PARADISE_LOG_PATH`          | Path of where to store the database | _Directory of paradise install_ |
+| `PARADISE_IMAGE_PATH`        | Path of where to store images       | _Directory of paradise install_ |
+| `PARADISE_LOG_PATH`          | Path of where to store logs         | _Directory of paradise install_ |
+| `WEB_SERVER_PORT`            | Port for the web interface          | `80`                            |
+| `TZ`                         | Timezone, if one is not set in the Administration Menu | `UTC`        |
 
 ---
 
@@ -42,7 +44,7 @@ Currently, the recommended installation method is via Balena where an [app](http
 
 ### Docs
 
-The Paradise website is hosted on Cloudflare Pages, and is built using Docusaurus. The source is in the `/docs` directory.
+The Paradise website is hosted on GitHub Pages, and is built using Docusaurus. The source is in the `/docs` directory.
 
 ### Running locally
 

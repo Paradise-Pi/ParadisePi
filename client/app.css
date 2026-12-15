@@ -1,3 +1,25 @@
+html,
 body {
   margin: 0;
+  /* Paradise mostly runs on touchscreens, where the gestures below get in the way rather than help */
+  overscroll-behavior: none; /* No rubber-banding or pull-to-refresh */
+  -webkit-tap-highlight-color: transparent; /* No flash of colour when tapping */
+  touch-action: pan-x pan-y; /* Scrolling is fine, but no pinch or double-tap to zoom */
+}
+
+body {
+  /* Stop a long press from selecting text (and popping up selection handles) */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ...apart from where being able to select text is useful */
+input,
+textarea,
+[contenteditable],
+[contenteditable] *,
+pre,
+code {
+  -webkit-user-select: text;
+  user-select: text;
 }

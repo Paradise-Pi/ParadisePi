@@ -59,7 +59,7 @@ export const VariablesConfigurationPage = () => {
 					if (!/^[A-Z0-9_]*$/.test(value))
 						return 'Name can only contain uppercase letters, numbers and underscores'
 					if (value.length > 100) 'Name is too long'
-					values.variables[path.split('.')[1]].name = value
+					values.variables[parseInt(path.split('.')[1])].name = value
 					return null
 				},
 			},

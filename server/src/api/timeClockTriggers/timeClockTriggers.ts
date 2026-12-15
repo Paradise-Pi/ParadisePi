@@ -27,6 +27,7 @@ export const timeClockTriggersRouter = (
 					sendDatabaseObject(response)
 					resolve({})
 				})
+				.catch(reject)
 		} else reject(new Error('Path not found'))
 	})
 }

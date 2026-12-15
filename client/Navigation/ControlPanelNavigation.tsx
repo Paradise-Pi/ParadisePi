@@ -23,6 +23,7 @@ const TopLevelFolders = () => {
 						name: value.name,
 						id: value.id,
 						icon: value.icon,
+						displayVariableLogic: value.displayVariableLogic,
 					})
 				}
 			})

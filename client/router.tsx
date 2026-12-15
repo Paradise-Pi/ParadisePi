@@ -3,6 +3,7 @@ import { useViewportSize } from '@mantine/hooks'
 import React, { ReactElement, useState } from 'react'
 import { Outlet, Route, RouterProvider, createHashRouter, createRoutesFromElements } from 'react-router-dom'
 import { AdminPin } from './Components/Admin/AdminPin'
+import { RouteErrorScreen } from './Components/ErrorBoundary'
 import { Locked } from './Components/Locked'
 import { AdminNavigation } from './Navigation/AdminNavigation'
 import { ControlPanelNavigation } from './Navigation/ControlPanelNavigation'
@@ -63,7 +64,7 @@ const MainNav = ({ navigation }: { navigation: ReactElement }) => {
 
 const HashRouter = createHashRouter(
 	createRoutesFromElements(
-		<>
+		<Route errorElement={<RouteErrorScreen />}>
 			<Route
 				path="controlPanel"
 				element={
@@ -97,7 +98,7 @@ const HashRouter = createHashRouter(
 				<Route path="variables" element={<VariablesConfigurationPage />} />
 			</Route>
 			<Route path="*" element={<LandingPage />} />
-		</>
+		</Route>
 	)
 )
 const Router = () => <RouterProvider router={HashRouter} />

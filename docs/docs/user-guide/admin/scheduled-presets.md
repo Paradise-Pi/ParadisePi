@@ -9,6 +9,8 @@ To start, use the plus button to add a new schedule. Next, select the days of th
 
 To trigger a preset at multiple times during the day, simply add multiple schedules for that preset.
 
+Times are in the timezone set in the [General configuration](./config#timezone). If no timezone has been set there, times are in UTC.
+
 ![scheduled presets page](@site/static/img/tutorial/admin/admin-scheduled-presets.png)
 
 The cog icon on the right side of each preset allows you to edit the advanced settings for that preset.
