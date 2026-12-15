@@ -61,6 +61,7 @@ export interface Database {
 			name: string
 		}
 		version: string
+		bootId?: string
 		ipAddress: string
 		port: number | false
 	}
@@ -73,6 +74,8 @@ export interface Database {
 			adminPin: string
 			remotePassword: string
 			fullscreen: boolean
+			timezone: string
+			blockUpdatesWhenLocked: boolean
 		}
 		osc: {
 			OSCTargetIP: string

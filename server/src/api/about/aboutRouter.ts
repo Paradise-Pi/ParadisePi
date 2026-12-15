@@ -18,13 +18,14 @@ export const aboutRouter = (
 ): Promise<apiObject> => {
 	logger.silly('About router has a request', { path, method, payload })
 	return new Promise((resolve, reject) => {
-		if (path.length === 0) reject(new Error('Invalid path'))
+		if (path.length === 0) return reject(new Error('Invalid path'))
 		switch (path[0]) {
 			case 'operatingSystemUsage':
-				return getOperatingSystemUsage().then(response => {
-					resolve(response as unknown as apiObject)
-				})
-				break
+				return getOperatingSystemUsage()
+					.then(response => {
+						resolve(response as unknown as apiObject)
+					})
+					.catch(reject)
 		}
 		reject(new Error('Path not found'))
 	})

@@ -1,13 +1,17 @@
 import { Database } from '../../../../shared/database'
 import { VariableRepository } from '../../database/repository/variable'
-import logger from '../../logger'
+import logger, { errorToLog } from '../../logger'
 import { createDatabaseObject, sendDatabaseObject } from '../database'
 export interface VariableLogic {
 	rules: Array<{
 		[key: string]: any
 	}>
 }
-export const variablesLogicParser = (variableLogic: VariableLogic, response: string, errorEncountered: boolean) => {
+export const variablesLogicParser = (
+	variableLogic: VariableLogic,
+	response: string,
+	errorEncountered: boolean
+): Promise<void> => {
 	if (
 		variableLogic === undefined ||
 		variableLogic == null ||
@@ -16,6 +20,7 @@ export const variablesLogicParser = (variableLogic: VariableLogic, response: str
 		variableLogic.rules.length === 0
 	)
 		return Promise.resolve()
+	if (response === null || response === undefined) response = '' // e.g. a TCP connection that closed without sending data
 	return Promise.all(
 		variableLogic.rules.map(value => {
 			return VariableRepository.getOne(parseInt(value.variable))
@@ -90,9 +95,9 @@ export const variablesLogicParser = (variableLogic: VariableLogic, response: str
 					} else return Promise.resolve()
 				})
 				.catch(error => {
-					logger.error('Error making database call whilst evaluating variable logic', { error })
+					logger.error('Error whilst evaluating variable logic', errorToLog(error))
 					return Promise.resolve()
 				})
 		})
-	)
+	).then(() => undefined)
 }

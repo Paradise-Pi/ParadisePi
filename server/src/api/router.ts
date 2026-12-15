@@ -25,13 +25,11 @@ export const routeRequest = (path: string, method: httpMethods, payload: apiObje
 		// Split the path into an array of strings
 		logger.debug(`Routing request come in to ${path}`, { path, method, payload })
 		const pathArr = path.split('/').filter(e => e)
-		if (pathArr.length === 0) reject(new Error('Invalid path'))
+		if (pathArr.length === 0) return reject(new Error('Invalid path'))
 		switch (pathArr[0]) {
 			case 'database':
 				// Route is used at first load to get the database object
-				return createDatabaseObject('GET database api call').then(response => {
-					resolve(response)
-				})
+				return createDatabaseObject('GET database api call').then(resolve).catch(reject)
 			case 'about':
 				// {@link aboutRouter} - the about router handles all about requests for the /about path
 				resolve(aboutRouter(pathArr.slice(1), method, payload))
@@ -70,9 +68,7 @@ export const routeRequest = (path: string, method: httpMethods, payload: apiObje
 				break
 			case 'images':
 				// Route is used at first load to get the images object
-				return createImagesObject().then(response => {
-					resolve(response)
-				})
+				return createImagesObject().then(resolve).catch(reject)
 			case 'ping':
 				// Used to check if password is required/correct
 				resolve({ message: 'Pong' })

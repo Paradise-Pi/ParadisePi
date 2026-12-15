@@ -23,6 +23,7 @@ export const folderRouter = (path: Array<string>, method: httpMethods, payload: 
 					sendDatabaseObject(response)
 					resolve({})
 				})
+				.catch(reject)
 		} else reject(new Error('Path not found'))
 	})
 }
