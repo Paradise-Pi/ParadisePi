@@ -17,7 +17,7 @@ jobs:
         outputs:
             fleets: ${{ steps.setfleets.outputs.result }}
         steps:
-            - uses: actions/github-script@v7
+            - uses: actions/github-script@v9
               id: setfleets
               name: Gather API keys and fleets to deploy
               env:
@@ -44,8 +44,8 @@ jobs:
             matrix:
                 fleet: ${{ fromJSON(needs.define-matrix.outputs.fleets) }}
         steps:
-            - uses: actions/checkout@v4
-            - uses: balena-io/deploy-to-balena-action@master
+            - uses: actions/checkout@v7
+            - uses: balena-io/deploy-to-balena-action@v2.3.1
               name: Build and deploy to Balena Cloud
               id: build
               with:

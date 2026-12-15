@@ -14,4 +14,10 @@ You can generate them with `npm run typeorm migration:generate MigrationName`
 
 ## Export
 
-On boot, the database is copied over to `/admin` as a backup. This is done such that the user can use the export button on the admin interface to download that copy of the database for future use.
+The export button on the admin interface downloads a snapshot of the live database.
+
+## Automatic backups
+
+On boot, before the database is opened (and so before any migrations are run), the database is checked with `PRAGMA quick_check`. If it has changed since the last backup a copy is taken into a `backups` folder alongside it, and the five most recent are kept.
+
+If the database fails that check, or can't be opened, the most recent healthy backup is restored and the database that was replaced is kept as `backups/database-replaced-by-backup.sqlite`. See `backup.ts`.
