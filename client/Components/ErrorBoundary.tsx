@@ -6,6 +6,12 @@ import { useRouteError } from 'react-router-dom'
 const RELOAD_COUNT_KEY = 'paradiseErrorReloadCount'
 const RELOAD_DELAYS = [30, 120, 600] // Seconds to wait before reloading - longer each time, so a persistent error doesn't have the screen reloading constantly
 
+// The address of the server can be set by the user, so only use it in a link if it looks like a hostname (and optionally a port)
+const serverHost = (): string => {
+	const serverAddress = sessionStorage.getItem('paradiseServerAddress')
+	return serverAddress && /^[A-Za-z0-9.-]+(:[0-9]+)?$/.test(serverAddress) ? serverAddress : window.location.host
+}
+
 /**
  * What's shown when something has gone wrong.
  *
@@ -39,7 +45,7 @@ export const ErrorScreen = (props: { error: unknown; componentStack?: string }) 
 			</Button>
 
 			<a
-				href={`http://${sessionStorage.getItem('paradiseServerAddress') || window.location.host}/error-logs`}
+				href={`http://${serverHost()}/error-logs`}
 				target="_blank"
 				rel="noreferrer"
 			>

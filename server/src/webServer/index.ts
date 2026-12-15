@@ -20,6 +20,24 @@ import logger, { errorToLog, logDir } from '../logger'
 import { reboot } from '../utilities'
 import { getAvailablePort } from './availablePorts'
 import { monitoringRouter } from './monitoring/router'
+const LOGO_UPLOAD_FILENAME = 'logo-upload.tmp'
+
+/**
+ * Where to send someone back to after an upload. This ends up in the page, so only the address of the page they came from is used, never the raw header
+ * @param req - the request
+ * @returns link to the administration menu
+ */
+const adminUrl = (req: http.IncomingMessage): string => {
+	try {
+		const referer = new URL(req.headers.referer)
+		if (referer.protocol === 'http:' || referer.protocol === 'https:')
+			return `${referer.protocol}//${encodeURI(referer.host).replace(/["'<>]/g, '')}/#/admin/configuration`
+	} catch {
+		// No referer, or not a URL
+	}
+	return '/#/admin/configuration'
+}
+
 const isLoopbackAddress = (address: string): boolean =>
 	address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1'
 
@@ -82,7 +100,7 @@ export class WebServer {
 				res.writeHead(200, { 'Content-Type': 'text/html' })
 				// Allow uploading of the database. It's uploaded alongside the real database so that it can be swapped into place in one go once it's been checked.
 				const uploadPath = databasePath + '.upload'
-				const returnLink = `<a href="${req.headers.referer}/#/admin/configuration">Return to administration</a>`
+				const returnLink = `<a href="${adminUrl(req)}">Return to administration</a>`
 				fs.rmSync(uploadPath, { force: true }) // Clear up anything left behind by a previous upload that failed
 				const form = new IncomingForm({
 					filename: () => path.basename(uploadPath),
@@ -93,7 +111,6 @@ export class WebServer {
 				form.parse(req, err => {
 					if (err || !fs.existsSync(uploadPath)) {
 						if (err) {
-							res.write(err.message)
 							logger.error('Database upload failed', errorToLog(err))
 						}
 						fs.rmSync(uploadPath, { force: true })
@@ -118,7 +135,9 @@ export class WebServer {
 							fs.renameSync(uploadPath, databasePath) // Swap the new database into place in one go, so a power cut can't leave half a database behind
 							logger.info('New database uploaded to ' + databasePath)
 							res.write(
-								`<br/>Successfully uploaded new database - system will now reboot. Please wait 30 seconds, then <a href="${req.headers.referer}/#/admin/configuration">click to return to administration</a>`
+								`<br/>Successfully uploaded new database - system will now reboot. Please wait 30 seconds, then <a href="${adminUrl(
+									req
+								)}">click to return to administration</a>`
 							)
 						})
 						.catch(err => {
@@ -173,8 +192,7 @@ export class WebServer {
 				// Allow uploading of logo
 				logger.debug('Incoming logo upload')
 				new IncomingForm({
-					filename: (_name, ext) => 'logo' + ext,
-					keepExtensions: true,
+					filename: () => LOGO_UPLOAD_FILENAME, // Never use a name from the upload itself as part of a path
 					uploadDir: path.join(__dirname, '../../../../'),
 					maxFiles: 1,
 					maxFileSize: 2 * 1024 * 1024, // 2MB
@@ -188,29 +206,29 @@ export class WebServer {
 						!files.logo ||
 						!Array.isArray(files.logo) ||
 						files.logo.length !== 1 ||
-						!files.logo[0].newFilename
+						!files.logo[0].newFilename ||
+						!fs.existsSync(path.join(__dirname, '../../../../', LOGO_UPLOAD_FILENAME))
 					) {
 						res.writeHead(500, { 'Content-Type': 'text/html' })
 						if (err) {
-							res.write(err.message)
 							logger.error('Logo upload failed', errorToLog(err))
 						}
 						res.write(
-							`<br/>Error encountered - not continuing with upload. <a href="${req.headers.referer}/#/admin/configuration">Return to administration</a>`
+							`<br/>Error encountered - not continuing with upload. <a href="${adminUrl(
+								req
+							)}">Return to administration</a>`
 						)
 						res.end()
 					} else {
-						const filename = files.logo[0].newFilename
-						let filePath = path.join(__dirname, '../../../../', filename)
+						// The image is only ever shown as a PNG or a JPEG, so that's all that needs to be told apart
+						const extension = files.logo[0].mimetype === 'image/png' ? '.png' : '.jpg'
+						const uploadedPath = path.join(__dirname, '../../../../', LOGO_UPLOAD_FILENAME)
+						const imageDirectory = process.env.PARADISE_IMAGE_PATH || path.join(__dirname, '../../../../')
+						const filePath = path.join(imageDirectory, 'logo' + extension)
 						new Promise<void>(resolve => {
-							if (process.env.PARADISE_IMAGE_PATH) {
-								if (!fs.existsSync(process.env.PARADISE_IMAGE_PATH)) {
-									fs.mkdirSync(process.env.PARADISE_IMAGE_PATH, { recursive: true })
-								}
-								fs.copyFileSync(filePath, path.join(process.env.PARADISE_IMAGE_PATH, filename))
-								fs.rmSync(filePath, { force: true }) // Only the copy in the image folder is used
-								filePath = path.join(process.env.PARADISE_IMAGE_PATH, filename)
-							}
+							if (!fs.existsSync(imageDirectory)) fs.mkdirSync(imageDirectory, { recursive: true })
+							fs.copyFileSync(uploadedPath, filePath)
+							fs.rmSync(uploadedPath, { force: true })
 							resolve()
 						})
 							.then(() =>
@@ -224,14 +242,16 @@ export class WebServer {
 								return createAndSendImagesObject()
 							})
 							.then(() => {
-								res.writeHead(302, { Location: req.headers.referer + '/#/admin/configuration' })
+								res.writeHead(302, { Location: adminUrl(req) })
 								res.end()
 							})
 							.catch(err => {
 								logger.error('Unable to save uploaded logo', errorToLog(err))
 								res.writeHead(500, { 'Content-Type': 'text/html' })
 								res.end(
-									`Error encountered - logo not saved. <a href="${req.headers.referer}/#/admin/configuration">Return to administration</a>`
+									`Error encountered - logo not saved. <a href="${adminUrl(
+										req
+									)}">Return to administration</a>`
 								)
 							})
 					}
