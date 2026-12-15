@@ -5,9 +5,13 @@ import store from './mainStore'
 const initialState: Images | null = null as Images | null
 const getFromImageAPIFatActionCreator = (): void => {
 	// https://redux.js.org/faq/code-structure/#how-should-i-split-my-logic-between-reducers-and-action-creators-where-should-my-business-logic-go
-	ApiCall.get('/images', {}).then(response => {
-		store.dispatch(storeManually(response as Images))
-	})
+	ApiCall.get('/images', {})
+		.then(response => {
+			store.dispatch(storeManually(response as Images))
+		})
+		.catch(() => {
+			// The connection dropped before the reply arrived - it's requested again when the connection comes back
+		})
 }
 export const imagesSlice = createSlice({
 	name: 'images',

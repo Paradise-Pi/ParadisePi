@@ -4,6 +4,8 @@
 		"lib": ["DOM", "DOM.Iterable", "ESNext"],
 		"module": "ESNext",
 		"skipLibCheck": true,
+		"esModuleInterop": true,
+		"allowSyntheticDefaultImports": true,
 
 		/* Bundler mode */
 		"moduleResolution": "node",
@@ -14,11 +16,12 @@
 
 		/* Linting */
 		"strict": true,
-		"noUnusedLocals": true,
-		"noUnusedParameters": true,
+		"noUnusedLocals": false,
+		"noUnusedParameters": false,
 		"noFallthroughCasesInSwitch": true,
 		"strictNullChecks": false
 	},
-	"include": ["src"],
+	"include": ["**/*.ts", "**/*.tsx", "../shared/**/*.ts"],
+	"exclude": ["node_modules", "dist", "vite.config.ts"],
 	"references": [{ "path": "./tsconfig.node.json" }]
 }

@@ -2,7 +2,7 @@ import { Button, Center, Container, NumberInput, SimpleGrid, Slider, Space, Text
 import { FaSpaceShuttle } from '@react-icons/all-files/fa/FaSpaceShuttle'
 import React, { useEffect, useState } from 'react'
 import { ApiCall } from '../../../apis/wrapper'
-import { channelData } from '../../../../output/e131'
+import { ChannelData } from '../../../../shared/sharedTypes'
 import { useAppSelector } from '../../../apis/redux/mainStore'
 
 export const ChannelCheckPage = () => {
@@ -23,11 +23,12 @@ export const ChannelCheckPage = () => {
 const ChannelCheckContent = () => {
 	const e131Config = useAppSelector(state => (state.database ? state.database.config.e131 : null))
 	const [universe, setUniverse] = useState<number>(e131Config.e131FirstUniverse)
-	const [channel, setChannel] = useState<number>(-1)
+	const [channel, setChannel] = useState<number | null>(null) // null until a button is pressed, so that just opening this page doesn't change the lights
 	const [channelText, setChannelText] = useState<string>('Off')
 	const [intensity, setIntensity] = useState<number>(180)
 
 	useEffect(() => {
+		if (channel === null) return
 		if (channel > 0) {
 			setChannelText(channel.toString())
 			setChannelE131(channel, intensity)
@@ -42,7 +43,7 @@ const ChannelCheckContent = () => {
 	}, [channel, universe, intensity])
 
 	function setAllE131(intensity: number) {
-		const channels: Array<channelData> = []
+		const channels: Array<ChannelData> = []
 		for (let i = 1; i <= 512; i++) {
 			channels.push({ channel: i, level: intensity })
 		}
@@ -65,7 +66,7 @@ const ChannelCheckContent = () => {
 	}
 
 	function checkPrevious() {
-		if (channel == 1 || channel < 1) {
+		if (channel === null || channel == 1 || channel < 1) {
 			setChannel(512)
 		} else {
 			setChannel(channel - 1)
@@ -73,7 +74,7 @@ const ChannelCheckContent = () => {
 	}
 
 	function checkNext() {
-		if (channel == 512 || channel < 1) {
+		if (channel === null || channel == 512 || channel < 1) {
 			setChannel(1)
 		} else {
 			setChannel(channel + 1)

@@ -148,7 +148,7 @@ export const PresetsConfigurationPage = () => {
 						: null,
 				data: value => (isValidJson(value) || value === null ? null : 'Data is not valid JSON'),
 				deviceId(value, values, path) {
-					if (values.presets[path.split('.')[1]].type === 'tcp' && (value === null || value === '')) {
+					if (values.presets[parseInt(path.split('.')[1])].type === 'tcp' && (value === null || value === '')) {
 						return 'Device must be selected for TCP presets'
 					}
 					return null
@@ -235,7 +235,7 @@ export const PresetsConfigurationPage = () => {
 							data={foldersForSelect}
 						/>
 
-						{form.errors.presets && form.errors.presets[index] ? 'Error' : null}
+						{form.errors.presets && (form.errors.presets as unknown as Record<number, unknown>)[index] ? 'Error' : null}
 					</td>
 					<td style={{ width: 0 }}>
 						{displayBasedOnVariablesParser(form.values.presets[index].displayVariableLogic, variables) ? (
@@ -382,13 +382,13 @@ export const PresetsConfigurationPage = () => {
 									<TCPPresetEditModalTestFunction
 										disabled={
 											(form.values.presets[index].deviceId == '' &&
-												devicesTCPHosts[form.values.presets[index].deviceId].ip != '') ||
+												devicesTCPHosts[form.values.presets[index].deviceId]?.ip != '') ||
 											form.values.presets[index].data === undefined
 										}
 										data={{
-											deviceHost: form.values.presets[index].deviceId
+											deviceHost: (form.values.presets[index].deviceId
 												? devicesTCPHosts[form.values.presets[index].deviceId]
-												: '',
+												: '') as { ip: string; port: number },
 											data: form.values.presets[index].data,
 										}}
 									/>

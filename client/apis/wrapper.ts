@@ -21,11 +21,12 @@ export class ApiCall {
 					if (success) {
 						resolve(response)
 					} else {
-						showNotification({
-							autoClose: 10000,
-							message: errorMessage,
-							color: 'red',
-						})
+						if (errorMessage)
+							showNotification({
+								autoClose: 10000,
+								message: errorMessage,
+								color: 'red',
+							})
 						reject(new Error(errorMessage?.toString() ?? 'Unknown error'))
 					}
 				}

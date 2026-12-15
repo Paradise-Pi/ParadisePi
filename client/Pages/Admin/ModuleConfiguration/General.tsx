@@ -8,6 +8,7 @@ import {
 	LoadingOverlay,
 	Modal,
 	PasswordInput,
+	Select,
 	Text,
 	Title,
 } from '@mantine/core'
@@ -35,10 +36,10 @@ const Database = () => {
 			</Button>
 			<Modal onClose={() => setShowModal(false)} opened={showModal} title="Upload new Database">
 				<Alert icon={<FaExclamationTriangle />} title="Danger" color="gray" my="sm">
-					Ensure you are uploading a valid backup file from Paradise as this file will not be checked to
-					ensure it is a valid backup file - if this is not a backup file, you will lose all data and will
-					have to uninstall Paradise and install it again. Please also ensure no other users are currently
-					using the system, as all lighting and sound will be lost.
+					Ensure you are uploading a valid backup file from Paradise. The file is checked to make sure it is
+					a database, and a copy of the current database is kept on this device, but everything currently
+					set up will be replaced. Please also ensure no other users are currently using the system, as
+					all lighting and sound will be lost whilst it restarts.
 				</Alert>
 				<form
 					action={`http://${sessionStorage.getItem('paradiseServerAddress') || window.location.host}/database/upload`}
@@ -55,6 +56,17 @@ const Database = () => {
 	)
 }
 
+// The list of timezones comes from the browser, so it's as up to date as the browser is
+const intlWithSupportedValues = Intl as unknown as { supportedValuesOf?: (key: string) => Array<string> }
+const timezones: Array<string> = Array.from(
+	new Set([
+		'UTC',
+		...(typeof intlWithSupportedValues.supportedValuesOf === 'function'
+			? intlWithSupportedValues.supportedValuesOf('timeZone')
+			: []),
+	])
+)
+
 export const GeneralConfigurationPage = () => {
 	const [loadingOverlayVisible, setLoadingOverlayVisible] = useState(false)
 	const generalConfig = useAppSelector(state => (state.database ? state.database.config.general : false))
@@ -66,6 +78,8 @@ export const GeneralConfigurationPage = () => {
 			adminPin: '',
 			remotePassword: '',
 			fullscreen: false,
+			timezone: '',
+			blockUpdatesWhenLocked: true,
 		},
 		validate: {
 			adminPin: value =>
@@ -81,6 +95,8 @@ export const GeneralConfigurationPage = () => {
 				adminPin: generalConfig.adminPin,
 				remotePassword: generalConfig.remotePassword,
 				fullscreen: generalConfig.fullscreen,
+				timezone: generalConfig.timezone ?? '',
+				blockUpdatesWhenLocked: generalConfig.blockUpdatesWhenLocked !== false,
 			})
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,7 +108,7 @@ export const GeneralConfigurationPage = () => {
 			if (key === 'deviceLock') {
 				if (value) payload['deviceLock'] = 'LOCKED'
 				else payload['deviceLock'] = 'UNLOCKED'
-			} else if (key === 'fullscreen' || key === 'adminLinkFromControlPanel') {
+			} else if (key === 'fullscreen' || key === 'adminLinkFromControlPanel' || key === 'blockUpdatesWhenLocked') {
 				if (value) payload[key] = 'true'
 				else payload[key] = 'false'
 			}
@@ -122,7 +138,7 @@ export const GeneralConfigurationPage = () => {
 					mt="md"
 					size="lg"
 					label="Password"
-					description="Leave the box empty to not require a password when accessing Paradise."
+					description="Leave the box empty to not require a password when accessing Paradise. The screen connected to this device is never asked for it."
 					autoComplete="off"
 					{...form.getInputProps('remotePassword')}
 				/>
@@ -146,6 +162,31 @@ export const GeneralConfigurationPage = () => {
 					size="lg"
 					label="Lock the control panel"
 					{...form.getInputProps('deviceLock', { type: 'checkbox' })}
+				/>
+				<Checkbox
+					mt="md"
+					size="lg"
+					label="Hold off software updates whilst the control panel is locked"
+					description="Updates restart Paradise, which interrupts lighting and sound control. With this on they wait until the control panel is unlocked."
+					{...form.getInputProps('blockUpdatesWhenLocked', { type: 'checkbox' })}
+				/>
+				<Select
+					mt="md"
+					size="lg"
+					label="Timezone"
+					description="Used for time clock triggers and logs. Leave empty to use the timezone of the system, which is normally UTC."
+					placeholder="System default"
+					searchable
+					clearable
+					nothingFound="No timezones found"
+					// Always offer the timezone that's currently set, even if this browser doesn't know about it, so that saving doesn't clear it
+					data={
+						form.values.timezone && !timezones.includes(form.values.timezone)
+							? [form.values.timezone, ...timezones]
+							: timezones
+					}
+					{...form.getInputProps('timezone')}
+					onChange={value => form.setFieldValue('timezone', value ?? '')}
 				/>
 				{/* TODO - develop functionality so you can't set the lock or hide the admin button whilst in electron as it would cause a condition where you can lock yourself out but never get in again */}
 				<Divider my="sm" />

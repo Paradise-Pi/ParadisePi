@@ -5,10 +5,10 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
-		"prepare": "npm run build",
 		"build": "tsc && vite build",
 		"lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-		"preview": "vite preview"
+		"preview": "vite preview",
+		"typecheck": "tsc"
 	},
 	"keywords": [],
 	"repository": {
@@ -17,7 +17,7 @@
 	},
 	"engines": {
 		"npm": ">=8.0.0",
-		"node": ">=16.0.0"
+		"node": ">=20.0.0"
 	},
 	"license": "GPL-3.0-only",
 	"author": {
