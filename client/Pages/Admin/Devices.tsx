@@ -51,7 +51,7 @@ export const DevicesConfigurationPage = () => {
 					if (value == null || value.length < 1) return null
 
 					// Check if the same device has an endpoint set
-					if (values.devices[path.split('.')[1]].endpoint.length > 0)
+					if (values.devices[parseInt(path.split('.')[1])].endpoint.length > 0)
 						return 'Cannot have both an IP address and an endpoint'
 
 					// Check for duplicates
@@ -72,7 +72,7 @@ export const DevicesConfigurationPage = () => {
 					if (value == null || value.length < 1) return null
 
 					// Check if the same device has an IP set
-					if (values.devices[path.split('.')[1]].ip.length > 0)
+					if (values.devices[parseInt(path.split('.')[1])].ip.length > 0)
 						return 'Cannot have both an IP address and an endpoint'
 
 					return value.startsWith('https://') || value.startsWith('http://') ? null : 'Endpoint not valid'

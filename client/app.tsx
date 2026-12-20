@@ -16,6 +16,12 @@ import { getServeraddressInParams } from './apis/utilities/getServerAddressInPar
 import './app.css'
 import Router from './router'
 
+// On the screen attached to the device itself there's no use for the browser's own menu (back, reload, inspect etc.),
+// which otherwise pops up on a right click or a long press on a touchscreen. Other devices keep it, as it's useful when setting things up.
+if (['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname)) {
+	window.addEventListener('contextmenu', event => event.preventDefault())
+}
+
 const container = document.getElementById('app')
 const root = createRoot(container)
 const App = () => {

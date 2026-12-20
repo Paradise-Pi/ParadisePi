@@ -4,7 +4,7 @@ export const getSearchParameters = (): { [key: string]: string } => {
 }
 
 const transformToAssocArray = (prmstr: string) => {
-	var params = {}
+	var params: { [key: string]: string } = {}
 	var prmarr = prmstr.split('&')
 	for (var i = 0; i < prmarr.length; i++) {
 		var tmparr = prmarr[i].split('=')

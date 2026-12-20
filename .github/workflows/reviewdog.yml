@@ -10,8 +10,8 @@ jobs:
     name: Secret Detection
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: reviewdog/action-detect-secrets@master
+      - uses: actions/checkout@v7
+      - uses: reviewdog/action-detect-secrets@v0.32.1
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           reporter: github-pr-check

@@ -1,4 +1,3 @@
-import path from 'path'
 import 'reflect-metadata'
 import { DataSource } from 'typeorm'
 
@@ -6,6 +5,7 @@ import { DataSource } from 'typeorm'
  * Manually import each of the models/migrations because otherwise Webpack doesn't spot them
  */
 import { CustomTypeORMLogger } from '../logger/customLogger'
+import { databasePath } from './backup'
 import { Config } from './model/Config'
 import { Fader } from './model/Fader'
 import { Folders } from './model/Folder'
@@ -39,13 +39,14 @@ import { History1720262576000 } from './migration/1720262576000-History'
 import { AddDevices1725184396730 } from './migration/1725184396730-AddDevices'
 import { Variables1726847288777 } from './migration/1726847288777-Variables'
 import { RemoveEnabled1726907045923 } from './migration/1726907045923-RemoveEnabled'
+import { ReliabilityConfig1797321600000 } from './migration/1797321600000-ReliabilityConfig'
 import { Device } from './model/Device'
 import { TimeClockTrigger } from './model/TimeClockTrigger'
 import { Variable } from './model/Variable'
 
 const dataSource = new DataSource({
 	type: 'better-sqlite3',
-	database: process.env.PARADISE_DATABASE_PATH || path.join(__dirname, '../../../../database.sqlite'),
+	database: databasePath,
 	synchronize: false,
 	migrationsRun: true,
 	cache: false,
@@ -79,6 +80,7 @@ const dataSource = new DataSource({
 		AddDevices1725184396730,
 		Variables1726847288777,
 		RemoveEnabled1726907045923,
+		ReliabilityConfig1797321600000,
 	],
 	subscribers: [],
 	logger: new CustomTypeORMLogger(),

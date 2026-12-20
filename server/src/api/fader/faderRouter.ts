@@ -19,10 +19,11 @@ export const faderRouter = (path: Array<string>, method: httpMethods, payload: a
 			logger.log('history', `${payload.name} fader changed`, {
 				historyType: 'osc-fader',
 				faderAddress: payload.address,
-				faderValue: Math.floor(osc.getFaderValue(payload.address) * 100),
+				faderValue: globalThis.osc ? Math.floor(globalThis.osc.getFaderValue(payload.address) * 100) : null,
 				faderId: payload.id,
 				faderName: payload.name,
 			})
+			resolve({})
 		} else if (method === 'PUT') {
 			return FaderRepository.setAllFromApp(payload as Array<DatabaseFader>)
 				.then(() => {
@@ -32,9 +33,11 @@ export const faderRouter = (path: Array<string>, method: httpMethods, payload: a
 					sendDatabaseObject(response)
 					resolve({})
 				})
+				.catch(reject)
 		} else if (method === 'POST') {
-			if (payload && typeof payload.address !== undefined && typeof payload.value !== undefined) {
-				osc.sendFaderValue(payload.address, payload.value)
+			if (!globalThis.osc) reject(new Error('OSC is not enabled'))
+			else if (payload && typeof payload.address === 'string' && typeof payload.value === 'number') {
+				globalThis.osc.sendFaderValue(payload.address, payload.value)
 				resolve({})
 			} else reject(new Error('Payload not sent'))
 		} else reject(new Error('Path not found'))

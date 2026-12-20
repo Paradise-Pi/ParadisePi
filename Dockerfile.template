@@ -1,17 +1,47 @@
-FROM balenalib/%%BALENA_ARCH%%-debian-node:18-bookworm-build AS build
+# ---- Build the client and the server
+FROM node:24-bookworm AS build
 
 WORKDIR /usr/src/app
 
-COPY . ./
+# Install the dependencies first, so that this (slow) step is only repeated when the dependencies change rather than on every change to the code
+COPY client/package.json client/package-lock.json ./client/
+RUN cd client && npm ci
 
-RUN cd client && npm install && npm run build
+COPY server/package.json server/package-lock.json ./server/
+RUN cd server && npm ci
 
-RUN cd server && npm install
+COPY shared ./shared
+COPY client ./client
+RUN cd client && npm run build
 
-FROM balenalib/%%BALENA_ARCH%%-debian-node:18-bookworm-run
+COPY server ./server
+RUN cd server && npm run build
+
+# ---- Install only what the server needs to run, without everything that's only needed to build it
+FROM node:24-bookworm AS production-dependencies
 
 WORKDIR /usr/src/app
 
-COPY --from=build /usr/src/app/server/ .
+COPY server/package.json server/package-lock.json ./
+# typescript and ts-node are only used by the typeorm command line, but npm keeps them as they're optional peer dependencies of typeorm
+RUN npm ci --omit=dev \
+    && rm -rf node_modules/typescript node_modules/ts-node \
+    && npm cache clean --force
+
+# ---- The image that actually runs. Kept small, as every update has to be downloaded and written to the SD card
+FROM node:24-bookworm-slim
+
+# iproute2 is used to get network usage for the admin pages
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends iproute2 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /usr/src/app
+
+ENV NODE_ENV=production
+
+# The dependencies change far less often than the code, so they go in their own layer which doesn't need downloading again for most updates
+COPY --from=production-dependencies /usr/src/app/node_modules ./node_modules
+COPY --from=build /usr/src/app/server/dist ./dist
 
 CMD ["node", "/usr/src/app/dist/server/src/index.js"]

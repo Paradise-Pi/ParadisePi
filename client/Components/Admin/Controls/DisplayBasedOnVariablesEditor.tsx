@@ -19,10 +19,10 @@ interface FormValues {
 }
 
 // Return true to show, false to hide
-export const displayBasedOnVariablesParser = (rules: string, variables: Array<DatabaseVariable>): boolean => {
+export const displayBasedOnVariablesParser = (rules: string, variables: Array<DatabaseVariable> | false): boolean => {
 	if (typeof rules !== 'undefined' && rules !== null && rules !== '') {
 		// Parse the rules string to an object
-		const rulesObject: {
+		let rulesObject: {
 			rules: Array<{
 				logic: string
 				variable: number
@@ -30,13 +30,19 @@ export const displayBasedOnVariablesParser = (rules: string, variables: Array<Da
 				key: string
 			}>
 			showHide: string
-		} = JSON.parse(rules) || {}
+		}
+		try {
+			rulesObject = JSON.parse(rules) || {}
+		} catch {
+			return true // If the rules can't be understood then show it, rather than crashing the whole control panel
+		}
+		if (!Array.isArray(rulesObject.rules)) rulesObject.rules = []
 		if (rulesObject.showHide === '' || rulesObject.showHide == 'show')
 			return true // If set as force show, always show
 		else if (rulesObject.showHide == 'hide') return false // If set as force hide, always hide
 
 		// Convert variables array to a key-value object
-		const variablesMap = variables.reduce(
+		const variablesMap = (variables || []).reduce(
 			(acc, variable) => {
 				if (variable.id !== undefined) {
 					acc[variable.id.toString()] = variable.value
@@ -48,9 +54,9 @@ export const displayBasedOnVariablesParser = (rules: string, variables: Array<Da
 
 		let countPass = 0
 		let countFail = 0
-		if (rulesObject.rules && rulesObject.rules.length > 0 && variables.length > 0) {
+		if (rulesObject.rules && rulesObject.rules.length > 0 && variables && variables.length > 0) {
 			rulesObject.rules.forEach(rule => {
-				if (!variablesMap.hasOwnProperty(rule.variable)) return
+				if (!rule || !variablesMap.hasOwnProperty(rule.variable)) return
 				else if (rule.logic === 'equal') {
 					if (variablesMap[rule.variable] === rule.value) countPass++
 					else countFail++

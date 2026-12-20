@@ -24,6 +24,7 @@ export const variableRouter = (path: Array<string>, method: httpMethods, payload
 					sendDatabaseObject(response)
 					resolve({})
 				})
+				.catch(reject)
 		} else if (method === 'PUT') {
 			return VariableRepository.setAllFromApp(payload as Array<DatabaseVariable>)
 				.then(() => {
@@ -33,6 +34,7 @@ export const variableRouter = (path: Array<string>, method: httpMethods, payload
 					sendDatabaseObject(response)
 					resolve({})
 				})
+				.catch(reject)
 		} else reject(new Error('Path not found'))
 	})
 }

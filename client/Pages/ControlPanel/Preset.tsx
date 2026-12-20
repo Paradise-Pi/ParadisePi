@@ -34,12 +34,16 @@ const PresetButton = ({
 			loading={loading}
 			onClick={() => {
 				setLoading(true)
-				ApiCall.get('/presets/recall-user/' + presetId, {}).then(value => {
-					setLoading(false)
-					if (value.redirect) {
-						navigate(value.redirect)
-					}
-				})
+				ApiCall.get('/presets/recall-user/' + presetId, {})
+					.then(value => {
+						if (value.redirect) {
+							navigate(value.redirect)
+						}
+					})
+					.catch(() => {
+						// The user has already been shown a notification
+					})
+					.finally(() => setLoading(false))
 			}}
 			size="xl"
 			mx="xs"

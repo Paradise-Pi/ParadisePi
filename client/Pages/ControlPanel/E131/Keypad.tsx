@@ -1,7 +1,7 @@
 import { Button, SimpleGrid, TextInput, Slider, Container, Title, NumberInput, Text } from '@mantine/core'
 import React, { useEffect, useState } from 'react'
 import { ApiCall } from '../../../apis/wrapper'
-import { channelData } from '../../../../output/e131'
+import { ChannelData } from '../../../../shared/sharedTypes'
 import { FaSpaceShuttle } from '@react-icons/all-files/fa/FaSpaceShuttle'
 import { useAppSelector } from '../../../apis/redux/mainStore'
 
@@ -30,7 +30,7 @@ const KeypadContent = () => {
 	//Update e131 output on intensity or universe change
 	useEffect(() => {
 		const command = commandText.split(' ')
-		const channels: Array<channelData> = []
+		const channels: Array<ChannelData> = []
 		if (validCommand(command)) {
 			setFaderDisabled(false)
 			if (command[2]) {
@@ -74,7 +74,7 @@ const KeypadContent = () => {
 	 * @param channels - Channels to update
 	 * @param fadeTime - how long to fade the channels
 	 */
-	function sendLX(universe: number, channels: Array<channelData>, fadeTime: number) {
+	function sendLX(universe: number, channels: Array<ChannelData>, fadeTime: number) {
 		const data: apiObject = { universe: universe, channelData: channels, fadeTime: fadeTime * 1000 }
 		ApiCall.put('/outputModules/e131/output', data)
 	}

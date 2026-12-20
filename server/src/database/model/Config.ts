@@ -13,9 +13,7 @@ export abstract class ConfigType {
 
 	@Column('simple-json', {
 		nullable: true,
-		default: () => {
-			null
-		},
+		default: () => 'NULL',
 	})
 	json: {
 		[key: string]: any

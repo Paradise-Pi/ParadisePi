@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import oscHandler from 'osc'
+import { performance } from 'perf_hooks'
 import { clearInterval } from 'timers'
 import { faderArrayToString, faderStringBackToString } from '../../../../shared/faderFunctions'
 import { meter1PacketParser } from '../../../../shared/meterFunctions'
 import { DatabaseFader, OSCDatastore, OSCFormValue } from '../../../../shared/sharedTypes'
 import { broadcast } from '../../api/broadcast'
 import { FaderRepository } from '../../database/repository/fader'
-import logger from '../../logger'
+import logger, { errorToLog } from '../../logger'
 
 /**
  * Verify if object is an OSCFormValue
@@ -51,6 +52,11 @@ export default abstract class OSC {
 	private statusCheckerTimer: NodeJS.Timer
 	private subscriberTimer: NodeJS.Timer
 	private datastore: OSCDatastore
+	private statusCheckInterval = 0
+	private terminated = false // Once terminated the socket is closed, so nothing more can be sent
+	private broadcastTimer: NodeJS.Timeout | null = null
+	private lastErrorLogged = 0
+	private errorsSuppressed = 0
 
 	/**
 	 * Create a new osc object, and setup connection
@@ -62,7 +68,7 @@ export default abstract class OSC {
 		this.consoleAddress = address
 		this.oscPort = port
 		this.deviceType = deviceType
-		this.lastOSCMessage = 0
+		this.lastOSCMessage = -Infinity
 		this.datastore = {
 			status: false,
 			mixerName: false,
@@ -78,9 +84,37 @@ export default abstract class OSC {
 	 */
 	private subscribeOSC() {
 		if (this.deviceType === 'xair' || this.deviceType === 'x32') {
-			this.udpPort.send({ address: '/xremote' }) // Subscribe to all changes on the device except metering
-			this.udpPort.send({ address: '/meters', args: [{ type: 's', value: '/meters/1' }] }) // Subscribe to metering
+			this.send({ address: '/xremote' }) // Subscribe to all changes on the device except metering
+			this.send({ address: '/meters', args: [{ type: 's', value: '/meters/1' }] }) // Subscribe to metering
 		}
+	}
+
+	/**
+	 * Send a message to the console. Everything goes through here so that nothing is sent once the socket has been closed (which would throw)
+	 * @param message - the osc message to send
+	 */
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	private send(message: { address: string; args?: any }) {
+		if (this.terminated) return
+		try {
+			this.udpPort.send(message)
+		} catch (err) {
+			this.logError(err)
+		}
+	}
+
+	/**
+	 * Log an error from the connection - but not too often.
+	 * When the console or network is unreachable every single send fails, which would otherwise write to the log (on the SD card) several times a second.
+	 * @param err - the error
+	 */
+	private logError(err: unknown) {
+		const now = performance.now()
+		if (now - this.lastErrorLogged > 60000) {
+			logger.warn('[OSC] Connection error', { ...errorToLog(err), similarErrorsNotLogged: this.errorsSuppressed })
+			this.lastErrorLogged = now
+			this.errorsSuppressed = 0
+		} else this.errorsSuppressed++
 	}
 
 	/**
@@ -88,45 +122,49 @@ export default abstract class OSC {
 	 * We also call this when firing a preset, as that might have impacted faders, and when we make a change we're not notified by the device
 	 */
 	private manuallyGetFaderPositions() {
-		FaderRepository.getAll().then((faders: DatabaseFader[]) => {
-			faders.forEach(entry => {
-				// Fader
-				this.udpPort.send({
-					address: '/' + faderArrayToString(entry.type, entry.channel, this.deviceType) + '/mix/fader',
-					args: [],
-				})
-				// Mute status
-				this.udpPort.send({
-					address: '/' + faderArrayToString(entry.type, entry.channel, this.deviceType) + '/mix/on',
-					args: [],
+		if (this.terminated) return
+		FaderRepository.getAll()
+			.then((faders: DatabaseFader[]) => {
+				faders.forEach(entry => {
+					// Fader
+					this.send({
+						address: '/' + faderArrayToString(entry.type, entry.channel, this.deviceType) + '/mix/fader',
+						args: [],
+					})
+					// Mute status
+					this.send({
+						address: '/' + faderArrayToString(entry.type, entry.channel, this.deviceType) + '/mix/on',
+						args: [],
+					})
 				})
 			})
-		})
+			.catch(err => logger.warn('[OSC] Unable to get fader positions', errorToLog(err)))
 	}
 
 	/**
 	 * Check we're actually connected, and try to reconnect if not
 	 */
 	private checkStatusOSC(): void {
-		const currentMillis = +new Date()
+		const currentMillis = performance.now() // Not the wall clock, which jumps when the time is synced after boot
 		if (
 			currentMillis - this.lastOSCMessage > 500 &&
 			currentMillis - this.lastOSCMessage < 3000 &&
 			this.datastore.status
 		) {
 			// Not heard for over 500ms, so assume we might have lost connection and try and get something back
-			this.udpPort.send({ address: '/status', args: [] })
+			this.send({ address: '/status', args: [] })
 		} else if (currentMillis - this.lastOSCMessage >= 3000) {
 			// Been over 3 seconds since last message, so assume we're not connected and try to reconnect once more
-			this.udpPort.send({ address: '/status', args: [] }) // Keep trying to connect - in case it comes back
+			this.send({ address: '/status', args: [] }) // Keep trying to connect - in case it comes back
 			if (this.datastore.status) {
 				this.datastore.status = false
+				this.datastore.metering = false // Otherwise the meters are left frozen at their last values
 				this.datastoreUpdated()
-				this.setCheckStatusCycle(5000) // Turn the frequency right down, we don't need to spam it constantly
 			}
+			if (this.statusCheckInterval !== 2000) this.setCheckStatusCycle(2000) // Turn the frequency right down, we don't need to spam it constantly
 		} else if (currentMillis - this.lastOSCMessage < 500 && !this.datastore.status) {
 			// We're not connected but we have heard recently, so we need to setup the connection again
-			this.udpPort.send({ address: '/info', args: [] })
+			this.send({ address: '/info', args: [] })
 			this.datastore.status = true
 			this.setCheckStatusCycle(250) // Turn the frequency back up to maintain a connection
 			this.subscribeOSC()
@@ -142,6 +180,8 @@ export default abstract class OSC {
 		if (typeof this.statusCheckerTimer === 'object') {
 			clearInterval(this.statusCheckerTimer as unknown as number)
 		}
+		if (this.terminated) return
+		this.statusCheckInterval = interval
 		this.statusCheckerTimer = setInterval(() => {
 			this.checkStatusOSC()
 		}, interval)
@@ -152,8 +192,13 @@ export default abstract class OSC {
 	 * @param data - data to send to frontend
 	 */
 	private datastoreUpdated() {
-		const data = this.datastore
-		broadcast('oscDatastoreUpdate', data)
+		// The console sends metering around 20 times a second, and sending every one of those on to every screen is a lot of work for a Pi.
+		// So updates are gathered up and sent at most 10 times a second.
+		if (this.broadcastTimer !== null || this.terminated) return
+		this.broadcastTimer = setTimeout(() => {
+			this.broadcastTimer = null
+			broadcast('oscDatastoreUpdate', this.datastore)
+		}, 100)
 	}
 
 	/**
@@ -184,7 +229,8 @@ export default abstract class OSC {
 		})
 
 		this.udpPort.on('message', (oscMessage: { address: string; parsed: any; args: any[] }) => {
-			this.lastOSCMessage = +new Date()
+			this.lastOSCMessage = performance.now()
+			if (!this.datastore.status) this.checkStatusOSC() // We've heard from the console, so reconnect straight away rather than waiting for the next check
 			if (oscMessage.address === '/meters/1') {
 				this.datastore.metering = meter1PacketParser(oscMessage.args[0], this.deviceType)
 			} else if (oscMessage.address === '/status' && oscMessage.args.length === 3) {
@@ -204,7 +250,7 @@ export default abstract class OSC {
 			this.datastoreUpdated()
 		})
 		this.udpPort.on('error', (err: any) => {
-			logger.log('error', err)
+			this.logError(err)
 		})
 
 		//actually open the content
@@ -215,11 +261,18 @@ export default abstract class OSC {
 	 * Close the connection and the port
 	 */
 	public terminate() {
-		this.udpPort.close()
-		this.lastOSCMessage = 0
+		this.terminated = true
+		try {
+			this.udpPort.close()
+		} catch (err) {
+			logger.debug('[OSC] Port was already closed', errorToLog(err))
+		}
+		this.lastOSCMessage = -Infinity
 		this.datastore.status = false
 		clearInterval(this.statusCheckerTimer as unknown as number)
 		clearInterval(this.subscriberTimer as unknown as number)
+		if (this.broadcastTimer !== null) clearTimeout(this.broadcastTimer)
+		this.broadcastTimer = null
 		logger.debug('Terminating UPD Port for OSC')
 	}
 
@@ -229,7 +282,7 @@ export default abstract class OSC {
 	 * @param value - a value between 0 and 1
 	 */
 	public sendFaderValue(faderString: string, value: number) {
-		this.udpPort.send({ address: faderString, args: [{ type: 'f', value: [value] }] })
+		this.send({ address: faderString, args: [{ type: 'f', value: [value] }] })
 		this.datastore.faderValues[faderStringBackToString(faderString, this.deviceType)] = value
 		this.datastoreUpdated()
 	}
@@ -250,13 +303,13 @@ export default abstract class OSC {
 	 */
 	public sendPreset(presetData: OSCFormValue | simpleOSCMessage | string) {
 		if (typeof presetData === 'string') {
-			this.udpPort.send({ address: presetData, args: [] })
+			this.send({ address: presetData, args: [] })
 		} else if (instanceofSimpleOSCMessage(presetData)) {
-			this.udpPort.send(presetData)
+			this.send(presetData)
 		} else if (instanceofOSCFormValue(presetData)) {
 			const address =
 				presetData.command1 +
-				(presetData.value1 ? String(presetData.value1).padStart(2, '0') : null) +
+				(presetData.value1 ? String(presetData.value1).padStart(2, '0') : '') +
 				presetData.command2
 			let args = {}
 			if (Number.isInteger(Number(presetData.value2))) {
@@ -269,7 +322,7 @@ export default abstract class OSC {
 
 			//Actual sending
 			logger.debug('Sending OSC Packet to address from Preset ' + address, { args })
-			this.udpPort.send({ address: address, args: [args] })
+			this.send({ address: address, args: [args] })
 			setTimeout(() => {
 				this.manuallyGetFaderPositions() //get the fader positions after a preset is sent, as they might have moved - but delay for 500ms to allow the preset to be applied
 			}, 500)

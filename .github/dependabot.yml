@@ -1,0 +1,11 @@
+version: 2
+updates:
+    # Keep the actions used by the workflows current, as old versions get switched off by GitHub
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: monthly
+      groups:
+          actions:
+              patterns:
+                  - '*'
