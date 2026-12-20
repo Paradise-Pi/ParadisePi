@@ -18,6 +18,7 @@ import { PresetRepository } from '../database/repository/preset'
 import { backupDatabase, checkDatabaseFile, databasePath } from '../database/backup'
 import logger, { errorToLog, logDir } from '../logger'
 import { reboot } from '../utilities'
+import { startKioskWatchdog } from '../kioskWatchdog'
 import { getAvailablePort } from './availablePorts'
 import { monitoringRouter } from './monitoring/router'
 const LOGO_UPLOAD_FILENAME = 'logo-upload.tmp'
@@ -455,6 +456,9 @@ export class WebServer {
 				})
 			})
 			logger.info('Web & Socket server running port ' + port)
+			startKioskWatchdog(() =>
+				Object.values(WebServer.socketIoClients).some(client => isLoopbackAddress(client.ip))
+			)
 			createDatabaseObject('Webserver running')
 				.then((response: Database) => {
 					sendDatabaseObject(response)

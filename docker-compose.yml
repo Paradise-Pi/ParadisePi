@@ -19,6 +19,8 @@ services:
       - KIOSK=1
       - LAUNCH_URL=http://127.0.0.1:80/#/controlPanel/help
       - SHOW_CURSOR=1
+      # Touchscreen friendly: no pinch to zoom and no swiping sideways to go back/forward. The cache is capped as it's held in memory (see tmpfs above)
+      - EXTRA_FLAGS=--disable-pinch --overscroll-history-navigation=0 --disk-cache-size=33554432
   paradise:
     build:
       context: .
@@ -42,6 +44,8 @@ services:
       - PARADISE_IMAGE_PATH=/data/images
       - PARADISE_LOG_PATH=/data/logs
       - NODE_ENV=production
+      # Address of the browser block's API (above). If the screen hasn't connected to Paradise, Paradise uses this to restart the browser - see kioskWatchdog.ts
+      - PARADISE_KIOSK_BROWSER_API=http://127.0.0.1:5011
     volumes:
       - 'resin-data:/data'
     labels:

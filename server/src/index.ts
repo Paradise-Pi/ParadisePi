@@ -4,6 +4,7 @@ import 'reflect-metadata'
 import { Equal, Or } from 'typeorm'
 import { checkAndBackupDatabaseAtStartup, databasePath, restoreLatestBackup } from './database/backup'
 import dataSource from './database/dataSource'
+import { stopKioskWatchdog } from './kioskWatchdog'
 import { ConfigRepository } from './database/repository/config'
 import { broadcastTransport, historyTransport } from './logger/additionalTransports'
 import logger, { errorToLog, winstonTransports } from './logger/index'
@@ -94,6 +95,7 @@ export const stopParadise = async (reason: string, exitCode = 0): Promise<void> 
 	logger.info('Paradise stopping', { reason })
 	try {
 		if (timeClockTriggerInterval !== null) clearInterval(timeClockTriggerInterval)
+		stopKioskWatchdog()
 		await destroyE131()
 		destroyOSC()
 		if (WebServer.socketIo) WebServer.socketIo.close() // Also closes the web server
