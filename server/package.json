@@ -37,7 +37,7 @@
 		"osc": "^2.4.4",
 		"portfinder": "^1.0.32",
 		"reflect-metadata": "^0.1.14",
-		"socket.io": "^4.6.2",
+		"socket.io": "^4.8.4",
 		"typeorm": "^0.3.27",
 		"winston": "^3.9.0"
 	},
