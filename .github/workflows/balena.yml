@@ -45,7 +45,7 @@ jobs:
                 fleet: ${{ fromJSON(needs.define-matrix.outputs.fleets) }}
         steps:
             - uses: actions/checkout@v7
-            - uses: balena-io/deploy-to-balena-action@v2.3.1
+            - uses: balena-io/deploy-to-balena-action@v2.3.6
               name: Build and deploy to Balena Cloud
               id: build
               with:
